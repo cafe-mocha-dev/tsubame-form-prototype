@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>バス・ハイヤー予約フォーム プロトタイプ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    .nav-active { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
+    .card-hover:hover { transform: translateY(-2px); box-shadow: 0 10px 40px rgba(0,0,0,0.1); }
+  </style>
+</head>
+<body class="bg-gray-100">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState } = React;
+
+    // アイコンコンポーネント
+    const Icon = ({ name, size = 24, className = "" }) => {
+      const ref = React.useRef(null);
+      React.useEffect(() => {
+        if (ref.current) {
+          ref.current.innerHTML = '';
+          const icon = lucide.createElement(lucide.icons[name]);
+          if (icon) {
+            icon.setAttribute('width', size);
+            icon.setAttribute('height', size);
+            ref.current.appendChild(icon);
+          }
+        }
+      }, [name, size]);
+      return <span ref={ref} className={`inline-flex items-center justify-center ${className}`} />;
+    };
+
+    // ===== メインアプリ =====
+    function App() {
+      const [currentPage, setCurrentPage] = useState('home');
+
+      const pages = {
+        home: <HomePage onNavigate={setCurrentPage} />,
+        userForm: <UserForm onBack={() => setCurrentPage('home')} />,
+        additionalForm: <AdditionalHearingForm onBack={() => setCurrentPage('home')} />,
+        operatorForm: <OperatorSendForm onBack={() => setCurrentPage('home')} />,
+      };
+
+      return pages[currentPage] || pages.home;
+    }
+
+    // ===== ホームページ（ナビゲーション） =====
+    function HomePage({ onNavigate }) {
+      const cards = [
+        {
+          id: 'userForm',
+          title: 'ユーザー向け初回申込フォーム',
+          description: 'ハイヤー/バスを選択 → 利用タイプ → 基本情報 → 連絡先の4ステップ',
+          icon: 'file-text',
+          color: 'bg-blue-500',
+        },
+        {
+          id: 'additionalForm',
+          title: '追加ヒアリングフォーム',
+          description: 'オペレーターから送信され、ユーザーが詳細情報を入力するフォーム',
+          icon: 'clipboard-list',
+          color: 'bg-green-500',
+        },
+        {
+          id: 'operatorForm',
+          title: 'オペレーター用送信画面',
+          description: '申込内容確認 → テンプレート選択 → フォーム送信',
+          icon: 'send',
+          color: 'bg-purple-500',
+        },
+      ];
+
+      return (
+        <div className="min-h-screen bg-gradient-to-br from-gray-900 to-gray-800">
+          <div className="max-w-4xl mx-auto px-4 py-16">
+            <div className="text-center mb-12">
+              <h1 className="text-4xl font-bold text-white mb-4">
+                バス・ハイヤー予約フォーム
+              </h1>
+              <p className="text-xl text-gray-300">プロトタイプ一覧</p>
+              <p className="text-sm text-gray-500 mt-2">つばめ交通 DX改善プロジェクト</p>
+            </div>
+
+            <div className="grid gap-6">
+              {cards.map((card) => (
+                <button
+                  key={card.id}
+                  onClick={() => onNavigate(card.id)}
+                  className="bg-white rounded-2xl p-6 text-left transition-all card-hover flex items-center gap-6"
+                >
+                  <div className={`w-16 h-16 ${card.color} rounded-xl flex items-center justify-center`}>
+                    <Icon name={card.icon} size={32} className="text-white" />
+                  </div>
+                  <div className="flex-1">
+                    <h2 className="text-xl font-bold text-gray-800 mb-1">{card.title}</h2>
+                    <p className="text-gray-600">{card.description}</p>
+                  </div>
+                  <Icon name="chevron-right" size={24} className="text-gray-400" />
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-12 text-center">
+              <p className="text-gray-500 text-sm">
+                ※ これらはデザイン確認用のプロトタイプです
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ===== 1. ユーザー向け初回申込フォーム =====
+    function UserForm({ onBack }) {
+      const [step, setStep] = useState(1);
+      const [data, setData] = useState({
+        serviceType: '', usageType: '', usagePurpose: '', date: '', endDate: '',
+        pickupTime: '', pickupLocation: '', destinations: [''], passengers: '',
+        hasLuggage: '', name: '', email: '', phone: '', customerType: 'individual', companyName: '',
+      });
+
+      const update = (field, value) => setData(prev => ({ ...prev, [field]: value }));
+      const next = () => setStep(s => s + 1);
+      const prev = () => setStep(s => s - 1);
+
+      const addDest = () => setData(prev => ({...prev, destinations: [...prev.destinations, '']}));
+      const removeDest = (i) => setData(prev => ({...prev, destinations: prev.destinations.filter((_, idx) => idx !== i)}));
+      const updateDest = (i, v) => setData(prev => ({...prev, destinations: prev.destinations.map((d, idx) => idx === i ? v : d)}));
+
+      const StepIndicator = () => (
+        <div className="flex items-center justify-center mb-8">
+          {[1, 2, 3, 4].map((s, i) => (
+            <React.Fragment key={s}>
+              <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold transition-all ${
+                step >= s ? 'bg-amber-500 text-white' : 'bg-gray-200 text-gray-500'
+              }`}>
+                {step > s ? <Icon name="check" size={20} /> : s}
+              </div>
+              {i < 3 && <div className={`w-12 h-1 mx-1 ${step > s ? 'bg-amber-500' : 'bg-gray-200'}`} />}
+            </React.Fragment>
+          ))}
+        </div>
+      );
+
+      const Step1 = () => (
+        <div className="space-y-6">
+          <h2 className="text-2xl font-bold text-center text-gray-800 mb-8">サービスを選択</h2>
+          <div className="grid md:grid-cols-2 gap-6">
+            {[
+              { id: 'hire', icon: 'car', title: 'ハイヤー', desc: '高級車での送迎（1〜6名様）' },
+              { id: 'bus', icon: 'bus', title: '貸切バス', desc: '団体向け貸切バス（10〜60名様）' },
+            ].map(({ id, icon, title, desc }) => (
+              <button key={id} onClick={() => { update('serviceType', id); next(); }}
+                className="p-8 rounded-2xl border-2 border-gray-200 hover:border-amber-300 hover:shadow-lg transition-all text-center">
+                <div className="mx-auto mb-4 w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center">
+                  <Icon name={icon} size={32} className="text-amber-600" />
+                </div>
+                <h3 className="text-xl font-bold mb-2">{title}</h3>
+                <p className="text-gray-600 text-sm">{desc}</p>
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+
+      const Step2Hire = () => (
+        <div className="space-y-4">
+          <h2 className="text-2xl font-bold text-center text-gray-800 mb-8">ご利用タイプ</h2>
+          {[
+            { id: 'airport', icon: 'plane', title: '空港送迎', desc: '空港への送迎・お出迎え' },
+            { id: 'hourly', icon: 'clock', title: '時間貸切', desc: '観光・ビジネスなど' },
+            { id: 'transfer', icon: 'map-pin', title: '目的地送迎', desc: 'A地点→B地点' },
+          ].map(({ id, icon, title, desc }) => (
+            <button key={id} onClick={() => { update('usageType', id); next(); }}
+              className="w-full p-5 rounded-xl border-2 border-gray-200 hover:border-amber-300 flex items-center gap-4">
+              <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center">
+                <Icon name={icon} size={24} className="text-amber-600" />
+              </div>
+              <div className="text-left flex-1">
+                <h3 className="font-bold">{title}</h3>
+                <p className="text-gray-600 text-sm">{desc}</p>
+              </div>
+              <Icon name="chevron-right" size={20} className="text-gray-400" />
+            </button>
+          ))}
+        </div>
+      );
+
+      const Step2Bus = () => (
+        <div className="space-y-3">
+          <h2 className="text-2xl font-bold text-center text-gray-800 mb-8">ご利用目的</h2>
+          {['結婚式・冠婚葬祭', '社員旅行・研修', '学校行事', '観光・ツアー', 'その他'].map((label, i) => (
+            <button key={i} onClick={() => { update('usagePurpose', label); next(); }}
+              className="w-full p-4 rounded-xl border-2 border-gray-200 hover:border-amber-300 text-left flex justify-between items-center">
+              <span className="font-medium">{label}</span>
+              <Icon name="chevron-right" size={20} className="text-gray-400" />
+            </button>
+          ))}
+        </div>
+      );
+
+      const Step3 = () => (
+        <div className="space-y-4">
+          <h2 className="text-2xl font-bold text-center text-gray-800 mb-6">ご利用情報</h2>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">ご利用日 *</label>
+            <input type="date" value={data.date} onChange={(e) => update('date', e.target.value)}
+              className="w-full p-3 border-2 border-gray-200 rounded-lg focus:border-amber-500 focus:outline-none" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">お迎え時間 *</label>
+            <input type="time" value={data.pickupTime} onChange={(e) => update('pickupTime', e.target.value)}
+              className="w-full p-3 border-2 border-gray-200 rounded-lg focus:border-amber-500 focus:outline-none" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">お迎え場所 *</label>
+            <input type="text" value={data.pickupLocation} onChange={(e) => update('pickupLocation', e.target.value)}
+              placeholder="例: 広島駅、広島空港"
+              className="w-full p-3 border-2 border-gray-200 rounded-lg focus:border-amber-500 focus:outline-none" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">目的地 *</label>
+            {data.destinations.map((dest, i) => (
+              <div key={i} className="flex gap-2 mb-2">
+                <input type="text" value={dest} onChange={(e) => updateDest(i, e.target.value)}
+                  placeholder={`目的地${i + 1}`}
+                  className="flex-1 p-3 border-2 border-gray-200 rounded-lg focus:border-amber-500 focus:outline-none" />
+                {data.destinations.length > 1 && (
+                  <button onClick={() => removeDest(i)} className="p-3 text-red-500 hover:bg-red-50 rounded-lg">
+                    <Icon name="trash-2" size={20} />
+                  </button>
+                )}
+              </div>
+            ))}
+            <button onClick={addDest} className="text-amber-600 font-medium flex items-center gap-1">
+              <Icon name="plus" size={18} /> 目的地を追加
+            </button>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">ご乗車人数 *</label>
+            <input type="number" min="1" value={data.passengers} onChange={(e) => update('passengers', e.target.value)}
+              className="w-full p-3 border-2 border-gray-200 rounded-lg focus:border-amber-500 focus:outline-none" />
+          </div>
+          <button onClick={next}
+            className="w-full py-4 bg-amber-500 text-white font-bold rounded-xl hover:bg-amber-600 flex items-center justify-center gap-2">
+            次へ <Icon name="chevron-right" size={20} />
+          </button>
+        </div>
+      );
+
+      const Step4 = () => (
+        <div className="space-y-4">
+          <h2 className="text-2xl font-bold text-center text-gray-800 mb-6">ご連絡先</h2>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">お名前 *</label>
+            <input type="text" value={data.name} onChange={(e) => update('name', e.target.value)}
+              className="w-full p-3 border-2 border-gray-200 rounded-lg focus:border-amber-500 focus:outline-none" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">メールアドレス *</label>
+            <input type="email" value={data.email} onChange={(e) => update('email', e.target.value)}
+              className="w-full p-3 border-2 border-gray-200 rounded-lg focus:border-amber-500 focus:outline-none" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">電話番号 *</label>
+            <input type="tel" value={data.phone} onChange={(e) => update('phone', e.target.value)}
+              className="w-full p-3 border-2 border-gray-200 rounded-lg focus:border-amber-500 focus:outline-none" />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">ご利用形態</label>
+            <div className="flex gap-4">
+              {[{ id: 'individual', label: '個人' }, { id: 'corporate', label: '法人・団体' }].map(({ id, label }) => (
+                <label key={id} className="flex items-center gap-2 cursor-pointer">
+                  <input type="radio" name="customerType" value={id} checked={data.customerType === id}
+                    onChange={(e) => update('customerType', e.target.value)} className="w-5 h-5" />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+          {data.customerType === 'corporate' && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">会社名・団体名 *</label>
+              <input type="text" value={data.companyName} onChange={(e) => update('companyName', e.target.value)}
+                className="w-full p-3 border-2 border-gray-200 rounded-lg focus:border-amber-500 focus:outline-none" />
+            </div>
+          )}
+          <button onClick={() => setStep(5)}
+            className="w-full py-4 bg-amber-500 text-white font-bold rounded-xl hover:bg-amber-600">
+            お見積り依頼を送信
+          </button>
+        </div>
+      );
+
+      const Complete = () => (
+        <div className="text-center py-8">
+          <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
+            <Icon name="check" size={40} className="text-green-600" />
+          </div>
+          <h2 className="text-2xl font-bold text-gray-800 mb-4">受付完了</h2>
+          <p className="text-gray-600 mb-6">24時間以内に詳細ヒアリングフォームをお送りします。</p>
+          <div className="bg-amber-50 p-4 rounded-xl text-sm text-amber-800">
+            <strong>次のステップ:</strong> 詳細ヒアリングフォームにご回答ください
+          </div>
+        </div>
+      );
+
+      return (
+        <div className="min-h-screen bg-gradient-to-b from-gray-50 to-gray-100">
+          <header className="bg-gray-900 text-white py-4">
+            <div className="max-w-2xl mx-auto px-4 flex items-center gap-4">
+              <button onClick={onBack} className="p-2 hover:bg-gray-800 rounded-lg">
+                <Icon name="arrow-left" size={20} />
+              </button>
+              <div>
+                <h1 className="font-bold">つばめ交通</h1>
+                <p className="text-xs text-gray-400">初回申込フォーム</p>
+              </div>
+            </div>
+          </header>
+          <main className="max-w-2xl mx-auto px-4 py-8">
+            <div className="bg-white rounded-2xl shadow-lg p-6">
+              {step < 5 && <StepIndicator />}
+              {step === 1 && <Step1 />}
+              {step === 2 && (data.serviceType === 'hire' ? <Step2Hire /> : <Step2Bus />)}
+              {step === 3 && <Step3 />}
+              {step === 4 && <Step4 />}
+              {step === 5 && <Complete />}
+              {step > 1 && step < 5 && (
+                <button onClick={prev} className="mt-4 w-full py-3 border-2 border-gray-200 rounded-xl flex items-center justify-center gap-2">
+                  <Icon name="chevron-left" size={20} /> 戻る
+                </button>
+              )}
+            </div>
+          </main>
+        </div>
+      );
+    }
+
+    // ===== 2. 追加ヒアリングフォーム =====
+    function AdditionalHearingForm({ onBack }) {
+      const [formType, setFormType] = useState('hire');
+      const [submitted, setSubmitted] = useState(false);
+      const [hireData, setHireData] = useState({
+        flightNumber: '', flightTime: '', vehicleType: '', childSeat: '', placard: '', placardName: '', paymentMethod: ''
+      });
+      const [busData, setBusData] = useState({
+        exactPassengers: '', organizerName: '', organizerPhone: '', busSize: '', paymentMethod: ''
+      });
+
+      const customerInfo = {
+        name: '山田 太郎', date: '2026年2月15日', pickupLocation: '広島空港',
+        destination: 'グランドプリンスホテル広島', passengers: 4, serviceType: 'ハイヤー（空港送迎）',
+      };
+
+      const Section = ({ title, icon, children }) => (
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mb-6">
+          <div className="bg-gray-50 px-5 py-4 border-b border-gray-200 flex items-center gap-3">
+            <div className="w-9 h-9 rounded-full bg-amber-100 flex items-center justify-center">
+              <Icon name={icon} size={18} className="text-amber-600" />
+            </div>
+            <h3 className="font-bold text-gray-800">{title}</h3>
+          </div>
+          <div className="p-5 space-y-4">{children}</div>
+        </div>
+      );
+
+      const RadioGroup = ({ name, options, value, onChange }) => (
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+          {options.map((opt) => (
+            <label key={opt} className={`flex items-center gap-2 p-3 border rounded-lg cursor-pointer transition-all ${
+              value === opt ? 'border-amber-500 bg-amber-50' : 'border-gray-200 hover:border-amber-300'
+            }`}>
+              <input type="radio" name={name} value={opt} checked={value === opt}
+                onChange={(e) => onChange(e.target.value)} className="w-4 h-4" />
+              <span className="text-sm">{opt}</span>
+            </label>
+          ))}
+        </div>
+      );
+
+      if (submitted) {
+        return (
+          <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-lg p-8 max-w-md text-center">
+              <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                <Icon name="check" size={40} className="text-green-600" />
+              </div>
+              <h2 className="text-2xl font-bold mb-4">ご回答ありがとうございました</h2>
+              <p className="text-gray-600 mb-6">正式なお見積りをお送りいたします。</p>
+              <button onClick={onBack} className="w-full py-3 bg-gray-900 text-white rounded-xl">
+                トップに戻る
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div className="min-h-screen bg-gray-100">
+          <header className="bg-gray-900 text-white py-4 sticky top-0 z-10">
+            <div className="max-w-3xl mx-auto px-4 flex items-center gap-4">
+              <button onClick={onBack} className="p-2 hover:bg-gray-800 rounded-lg">
+                <Icon name="arrow-left" size={20} />
+              </button>
+              <div>
+                <h1 className="font-bold">つばめ交通</h1>
+                <p className="text-xs text-gray-400">追加ヒアリングフォーム</p>
+              </div>
+            </div>
+          </header>
+
+          <main className="max-w-3xl mx-auto px-4 py-8">
+            {/* 申込情報 */}
+            <div className="bg-white rounded-xl shadow-sm border border-amber-200 p-5 mb-6">
+              <h2 className="font-bold text-amber-800 mb-3">お申込み内容</h2>
+              <div className="grid md:grid-cols-2 gap-3 text-sm">
+                <div className="flex justify-between py-1 border-b"><span className="text-gray-500">お客様名</span><span>{customerInfo.name} 様</span></div>
+                <div className="flex justify-between py-1 border-b"><span className="text-gray-500">ご利用日</span><span>{customerInfo.date}</span></div>
+                <div className="flex justify-between py-1 border-b"><span className="text-gray-500">出発地</span><span>{customerInfo.pickupLocation}</span></div>
+                <div className="flex justify-between py-1 border-b"><span className="text-gray-500">目的地</span><span>{customerInfo.destination}</span></div>
+              </div>
+            </div>
+
+            {/* タイプ切り替え */}
+            <div className="flex gap-2 mb-6">
+              <button onClick={() => setFormType('hire')}
+                className={`flex-1 py-3 rounded-xl font-bold flex items-center justify-center gap-2 ${
+                  formType === 'hire' ? 'bg-amber-500 text-white' : 'bg-white text-gray-600'
+                }`}>
+                <Icon name="car" size={20} /> ハイヤー
+              </button>
+              <button onClick={() => setFormType('bus')}
+                className={`flex-1 py-3 rounded-xl font-bold flex items-center justify-center gap-2 ${
+                  formType === 'bus' ? 'bg-amber-500 text-white' : 'bg-white text-gray-600'
+                }`}>
+                <Icon name="bus" size={20} /> 貸切バス
+              </button>
+            </div>
+
+            {formType === 'hire' ? (
+              <>
+                <Section title="フライト情報" icon="plane">
+                  <div className="grid md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium mb-1">便名 *</label>
+                      <input type="text" value={hireData.flightNumber}
+                        onChange={(e) => setHireData({...hireData, flightNumber: e.target.value})}
+                        placeholder="例: JL123" className="w-full p-3 border rounded-lg" />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium mb-1">到着時刻 *</label>
+                      <input type="time" value={hireData.flightTime}
+                        onChange={(e) => setHireData({...hireData, flightTime: e.target.value})}
+                        className="w-full p-3 border rounded-lg" />
+                    </div>
+                  </div>
+                </Section>
+                <Section title="車両オプション" icon="car">
+                  <div>
+                    <label className="block text-sm font-medium mb-2">ご希望車種</label>
+                    <RadioGroup name="vehicle" options={['セダン', 'ミニバン', 'ワゴン', 'おまかせ']}
+                      value={hireData.vehicleType} onChange={(v) => setHireData({...hireData, vehicleType: v})} />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-2">チャイルドシート</label>
+                    <RadioGroup name="childSeat" options={['不要', '必要']}
+                      value={hireData.childSeat} onChange={(v) => setHireData({...hireData, childSeat: v})} />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-2">プラカード（お迎えボード）</label>
+                    <RadioGroup name="placard" options={['不要', '必要']}
+                      value={hireData.placard} onChange={(v) => setHireData({...hireData, placard: v})} />
+                  </div>
+                  {hireData.placard === '必要' && (
+                    <input type="text" value={hireData.placardName}
+                      onChange={(e) => setHireData({...hireData, placardName: e.target.value})}
+                      placeholder="表示するお名前" className="w-full p-3 border rounded-lg" />
+                  )}
+                </Section>
+                <Section title="お支払い" icon="credit-card">
+                  <RadioGroup name="payment" options={['現金', '請求書', 'カード']}
+                    value={hireData.paymentMethod} onChange={(v) => setHireData({...hireData, paymentMethod: v})} />
+                </Section>
+              </>
+            ) : (
+              <>
+                <Section title="乗客情報" icon="users">
+                  <div className="grid md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium mb-1">正確な人数 *</label>
+                      <div className="flex items-center gap-2">
+                        <input type="number" value={busData.exactPassengers}
+                          onChange={(e) => setBusData({...busData, exactPassengers: e.target.value})}
+                          className="w-24 p-3 border rounded-lg" />
+                        <span>名</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="grid md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium mb-1">幹事名 *</label>
+                      <input type="text" value={busData.organizerName}
+                        onChange={(e) => setBusData({...busData, organizerName: e.target.value})}
+                        className="w-full p-3 border rounded-lg" />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium mb-1">幹事携帯 *</label>
+                      <input type="tel" value={busData.organizerPhone}
+                        onChange={(e) => setBusData({...busData, organizerPhone: e.target.value})}
+                        className="w-full p-3 border rounded-lg" />
+                    </div>
+                  </div>
+                </Section>
+                <Section title="車両" icon="bus">
+                  <label className="block text-sm font-medium mb-2">バスサイズ</label>
+                  <RadioGroup name="busSize" options={['大型', '中型', '小型', 'マイクロ', 'おまかせ']}
+                    value={busData.busSize} onChange={(v) => setBusData({...busData, busSize: v})} />
+                </Section>
+                <Section title="お支払い" icon="credit-card">
+                  <RadioGroup name="busPayment" options={['現金', '請求書', 'カード']}
+                    value={busData.paymentMethod} onChange={(v) => setBusData({...busData, paymentMethod: v})} />
+                </Section>
+              </>
+            )}
+
+            <button onClick={() => setSubmitted(true)}
+              className="w-full py-4 bg-amber-500 text-white font-bold rounded-xl hover:bg-amber-600 flex items-center justify-center gap-2">
+              <Icon name="check" size={20} /> 回答を送信
+            </button>
+          </main>
+        </div>
+      );
+    }
+
+    // ===== 3. オペレーター用送信画面 =====
+    function OperatorSendForm({ onBack }) {
+      const [selectedTemplate, setSelectedTemplate] = useState('');
+      const [sent, setSent] = useState(false);
+
+      const application = {
+        id: 'APP-2026-0215-001',
+        customer: { name: '山田 太郎', email: 'yamada@example.com', phone: '090-1234-5678' },
+        service: { type: 'hire', usageType: 'airport' },
+        details: { date: '2026/02/15', pickupTime: '14:00', pickupLocation: '広島空港',
+          destinations: ['グランドプリンスホテル広島'], passengers: 4 },
+      };
+
+      const templates = [
+        { id: 'hire_airport', name: 'ハイヤー（空港送迎）', icon: 'car', recommended: true },
+        { id: 'hire_general', name: 'ハイヤー（一般）', icon: 'car', recommended: false },
+        { id: 'bus_general', name: '貸切バス', icon: 'bus', recommended: false },
+      ];
+
+      if (sent) {
+        return (
+          <div className="min-h-screen bg-gray-100 flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-lg p-8 max-w-md text-center">
+              <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
+                <Icon name="check" size={40} className="text-green-600" />
+              </div>
+              <h2 className="text-2xl font-bold mb-4">送信完了</h2>
+              <p className="text-gray-600 mb-6">{application.customer.email} 宛に送信しました</p>
+              <button onClick={onBack} className="w-full py-3 bg-gray-900 text-white rounded-xl">
+                トップに戻る
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <div className="min-h-screen bg-gray-100">
+          <header className="bg-gray-900 text-white py-4">
+            <div className="max-w-4xl mx-auto px-4 flex items-center gap-4">
+              <button onClick={onBack} className="p-2 hover:bg-gray-800 rounded-lg">
+                <Icon name="arrow-left" size={20} />
+              </button>
+              <div>
+                <h1 className="font-bold">追加ヒアリングフォーム送信</h1>
+                <p className="text-xs text-gray-400">申込番号: {application.id}</p>
+              </div>
+            </div>
+          </header>
+
+          <main className="max-w-4xl mx-auto px-4 py-8">
+            <div className="grid lg:grid-cols-3 gap-6">
+              <div className="lg:col-span-2 space-y-6">
+                {/* 顧客情報 */}
+                <div className="bg-white rounded-xl shadow-sm p-6">
+                  <h2 className="font-bold mb-4 flex items-center gap-2">
+                    <Icon name="user" size={20} className="text-amber-600" /> お客様情報
+                  </h2>
+                  <div className="grid md:grid-cols-2 gap-4 text-sm">
+                    <div><span className="text-gray-500">お名前:</span> <span className="font-medium">{application.customer.name}</span></div>
+                    <div><span className="text-gray-500">メール:</span> <span className="font-medium">{application.customer.email}</span></div>
+                    <div><span className="text-gray-500">電話:</span> <span className="font-medium">{application.customer.phone}</span></div>
+                  </div>
+                </div>
+
+                {/* 予約内容 */}
+                <div className="bg-white rounded-xl shadow-sm p-6">
+                  <h2 className="font-bold mb-4 flex items-center gap-2">
+                    <Icon name="car" size={20} className="text-amber-600" /> 予約内容
+                  </h2>
+                  <div className="grid md:grid-cols-2 gap-4 text-sm">
+                    <div><span className="text-gray-500">サービス:</span> <span className="font-medium">ハイヤー（空港送迎）</span></div>
+                    <div><span className="text-gray-500">人数:</span> <span className="font-medium">{application.details.passengers}名</span></div>
+                    <div><span className="text-gray-500">利用日:</span> <span className="font-medium">{application.details.date}</span></div>
+                    <div><span className="text-gray-500">時間:</span> <span className="font-medium">{application.details.pickupTime}</span></div>
+                    <div><span className="text-gray-500">出発地:</span> <span className="font-medium">{application.details.pickupLocation}</span></div>
+                    <div><span className="text-gray-500">目的地:</span> <span className="font-medium">{application.details.destinations[0]}</span></div>
+                  </div>
+                </div>
+              </div>
+
+              {/* テンプレート選択 */}
+              <div className="space-y-6">
+                <div className="bg-white rounded-xl shadow-sm p-6">
+                  <h2 className="font-bold mb-4">テンプレート選択</h2>
+                  <div className="space-y-3">
+                    {templates.map((t) => (
+                      <button key={t.id} onClick={() => setSelectedTemplate(t.id)}
+                        className={`w-full p-4 rounded-xl border-2 text-left transition-all ${
+                          selectedTemplate === t.id ? 'border-amber-500 bg-amber-50' : 'border-gray-200 hover:border-amber-300'
+                        }`}>
+                        <div className="flex items-center gap-3">
+                          <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                            selectedTemplate === t.id ? 'bg-amber-500 text-white' : 'bg-gray-100'
+                          }`}>
+                            <Icon name={t.icon} size={20} />
+                          </div>
+                          <div>
+                            <span className="font-medium">{t.name}</span>
+                            {t.recommended && <span className="ml-2 text-xs bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full">推奨</span>}
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-xl shadow-sm p-6">
+                  <h2 className="font-bold mb-4">送信</h2>
+                  {!selectedTemplate ? (
+                    <div className="text-center py-4 text-gray-500">
+                      <Icon name="alert-triangle" size={24} className="mx-auto mb-2 text-amber-500" />
+                      <p className="text-sm">テンプレートを選択してください</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      <div className="bg-gray-50 p-3 rounded-lg text-sm">
+                        <div className="flex justify-between"><span className="text-gray-500">送信先</span><span>{application.customer.email}</span></div>
+                      </div>
+                      <button onClick={() => setSent(true)}
+                        className="w-full py-4 bg-amber-500 text-white font-bold rounded-xl hover:bg-amber-600 flex items-center justify-center gap-2">
+                        <Icon name="send" size={20} /> メールで送信
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </main>
+        </div>
+      );
+    }
+
+    ReactDOM.render(<App />, document.getElementById('root'));
+  </script>
+</body>
+</html>
